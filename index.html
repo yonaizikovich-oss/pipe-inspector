@@ -1,0 +1,1799 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0" />
+  <title>בקר צנרת AI — סריקת סרטוני ביוב ומים</title>
+  <meta name="theme-color" content="#0a1f44" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="בקר צנרת" />
+  <link rel="apple-touch-icon" sizes="180x180" href="logo.png" />
+  <link rel="icon" type="image/png" sizes="512x512" href="logo.png" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700&display=swap');
+    body {
+      font-family: 'Heebo', 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #0f172a;
+      color: #f8fafc;
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #1e293b; }
+    ::-webkit-scrollbar-thumb { background: #475569; border-radius: 9999px; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    #pdf-report-container {
+      position: fixed;
+      left: -9999px;
+      top: 0;
+      width: 794px;
+      background: #ffffff;
+      color: #0f172a;
+      direction: rtl;
+      font-family: 'Heebo', Arial, sans-serif;
+      padding: 32px;
+      z-index: -1;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col overflow-x-hidden">
+
+  <!-- Top Navigation Bar -->
+  <header class="bg-slate-900/95 border-b border-slate-800 sticky top-0 z-30 backdrop-blur">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <img src="logo.png" alt="לוגו בקר צנרת AI" class="w-11 h-11 rounded-xl shadow object-cover shrink-0" />
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold text-white truncate leading-tight">בקר צנרת AI</h1>
+          <p class="text-[11px] sm:text-xs text-slate-400 truncate">סריקת סרטוני ביוב ומים • בקרת איכות קבלן</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button id="btn-toggle-meta" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium flex items-center gap-1.5 border border-slate-700 transition">
+          <i data-lucide="clipboard-list" class="w-4 h-4 text-sky-400"></i>
+          <span class="hidden sm:inline">פרטי קו</span>
+        </button>
+        <button id="btn-export-csv" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium flex items-center gap-1.5 border border-slate-700 transition">
+          <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-400"></i>
+          <span class="hidden md:inline">CSV</span>
+        </button>
+        <button id="btn-export-pdf" type="button" class="px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition">
+          <i data-lucide="file-down" class="w-4 h-4"></i>
+          <span>דוח PDF</span>
+        </button>
+        <button id="btn-open-settings" type="button" class="p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium flex items-center gap-1.5 border border-slate-700 transition" title="הגדרות וחיבור AI">
+          <i data-lucide="settings" class="w-4 h-4 text-amber-400"></i>
+          <span class="hidden sm:inline">הגדרות AI</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Collapsible Project & Pipe Metadata Bar -->
+    <div id="meta-panel" class="hidden border-t border-slate-800 bg-slate-900/90 px-3 sm:px-6 py-3">
+      <div class="max-w-7xl mx-auto grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">שם פרויקט</label>
+          <input id="meta-project" type="text" value="תשתיות ביוב ומים — מקטע ראשי" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-sky-500" />
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">מקטע (משוחה ל-)</label>
+          <input id="meta-segment" type="text" value="שוחה B-12 ◄ שוחה B-13" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-sky-500" />
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">סוג מערכת</label>
+          <select id="meta-pipe-system" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-sky-500">
+            <option value="ביוב סניטרי">ביוב סניטרי</option>
+            <option value="ניקוז מי גשם">ניקוז מי גשם</option>
+            <option value="קו אספקת מים">קו אספקת מים</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">חומר וקוטר (מ"מ)</label>
+          <input id="meta-material" type="text" value="PVC SN8 Ø200" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-sky-500" />
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">אורך מקטע (מ')</label>
+          <input id="meta-length" type="number" min="1" step="0.5" value="35" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-sky-500 tabular-nums" />
+        </div>
+        <div>
+          <label class="block text-[11px] text-slate-400 mb-1">קבלן / מפקח</label>
+          <input id="meta-contractor" type="text" value="קבלן מבצע | מפקח: יונה איזיקוביץ" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-xs text-white focus:outline-none focus:border-sky-500" />
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 space-y-4">
+
+    <!-- 5-Check Engineering Scorecard -->
+    <section aria-label="מדדי תקינות הקו" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+      <div class="bg-slate-800/80 border border-slate-700/80 rounded-xl p-3 flex flex-col justify-between">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-medium text-slate-400">ציון תקינות הקו</span>
+          <i data-lucide="shield-check" class="w-4 h-4 text-sky-400"></i>
+        </div>
+        <div class="mt-1.5 flex items-baseline gap-2">
+          <span id="kpi-score" class="text-2xl font-extrabold text-white tabular-nums">--%</span>
+          <span id="kpi-verdict" class="text-[11px] font-semibold px-1.5 py-0.5 rounded bg-slate-700 text-slate-300">ממתין</span>
+        </div>
+      </div>
+
+      <div class="bg-slate-800/80 border border-slate-700/80 rounded-xl p-3 flex flex-col justify-between cursor-pointer hover:border-slate-500 transition" data-cat-card="cracks">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-medium text-slate-300">סדקים ושברים</span>
+          <i data-lucide="zap" class="w-4 h-4 text-rose-400"></i>
+        </div>
+        <div class="mt-1.5 flex items-center justify-between">
+          <span id="stat-cracks" class="text-lg font-bold text-white tabular-nums">0</span>
+          <span id="badge-cracks" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-700 text-slate-300">לא נסרק</span>
+        </div>
+      </div>
+
+      <div class="bg-slate-800/80 border border-slate-700/80 rounded-xl p-3 flex flex-col justify-between cursor-pointer hover:border-slate-500 transition" data-cat-card="plaster_repair">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-medium text-slate-300">תיקוני טייח/מלט</span>
+          <i data-lucide="hammer" class="w-4 h-4 text-amber-400"></i>
+        </div>
+        <div class="mt-1.5 flex items-center justify-between">
+          <span id="stat-plaster_repair" class="text-lg font-bold text-white tabular-nums">0</span>
+          <span id="badge-plaster_repair" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-700 text-slate-300">לא נסרק</span>
+        </div>
+      </div>
+
+      <div class="bg-slate-800/80 border border-slate-700/80 rounded-xl p-3 flex flex-col justify-between cursor-pointer hover:border-slate-500 transition" data-cat-card="plaster_debris">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-medium text-slate-300">שאריות טייח ופסולת</span>
+          <i data-lucide="trash-2" class="w-4 h-4 text-orange-400"></i>
+        </div>
+        <div class="mt-1.5 flex items-center justify-between">
+          <span id="stat-plaster_debris" class="text-lg font-bold text-white tabular-nums">0</span>
+          <span id="badge-plaster_debris" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-700 text-slate-300">לא נסרק</span>
+        </div>
+      </div>
+
+      <div class="bg-slate-800/80 border border-slate-700/80 rounded-xl p-3 flex flex-col justify-between cursor-pointer hover:border-slate-500 transition" data-cat-card="alignment">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-medium text-slate-300">ישרות ועקמומיות</span>
+          <i data-lucide="move-diagonal" class="w-4 h-4 text-purple-400"></i>
+        </div>
+        <div class="mt-1.5 flex items-center justify-between">
+          <span id="stat-alignment" class="text-lg font-bold text-white tabular-nums">0</span>
+          <span id="badge-alignment" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-700 text-slate-300">לא נסרק</span>
+        </div>
+      </div>
+
+      <div class="bg-slate-800/80 border border-slate-700/80 rounded-xl p-3 flex flex-col justify-between cursor-pointer hover:border-slate-500 transition" data-cat-card="joints">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-medium text-slate-300">חיבורים ומופות</span>
+          <i data-lucide="link-2" class="w-4 h-4 text-cyan-400"></i>
+        </div>
+        <div class="mt-1.5 flex items-center justify-between">
+          <span id="stat-joints" class="text-lg font-bold text-white tabular-nums">0</span>
+          <span id="badge-joints" class="text-[10px] px-2 py-0.5 rounded-full bg-slate-700 text-slate-300">לא נסרק</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Mandatory 3-Point Integrity Check Bar -->
+    <section aria-label="בדיקת ישרות חיבורים וסדקים" class="bg-slate-800/70 border border-slate-700/80 rounded-2xl p-3 sm:p-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+        <h2 class="text-xs sm:text-sm font-bold text-white flex items-center gap-2">
+          <i data-lucide="check-circle-2" class="w-4 h-4 text-sky-400"></i>
+          בדיקת חובה לקו: ישרות צנרת • שלמות חיבורים • היעדר סדקים
+        </h2>
+        <span id="cert-summary-note" class="text-[11px] text-slate-400">הפעל סריקה או לכוד פריים לקבלת אישור תקינות</span>
+      </div>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+        <div class="bg-slate-900/80 border border-slate-700/70 rounded-xl p-2.5 flex items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-bold text-slate-200">1. צנרת ישרה ולא עקומה</div>
+            <div id="cert-alignment-detail" class="text-[11px] text-slate-400 mt-0.5">סטיית ציר מקסימלית: --%</div>
+          </div>
+          <span id="cert-alignment-badge" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-700 text-slate-300 shrink-0">ממתין</span>
+        </div>
+        <div class="bg-slate-900/80 border border-slate-700/70 rounded-xl p-2.5 flex items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-bold text-slate-200">2. כל החיבורים שלמים</div>
+            <div id="cert-joints-detail" class="text-[11px] text-slate-400 mt-0.5">מופות וחיבורים שנבדקו: 0</div>
+          </div>
+          <span id="cert-joints-badge" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-700 text-slate-300 shrink-0">ממתין</span>
+        </div>
+        <div class="bg-slate-900/80 border border-slate-700/70 rounded-xl p-2.5 flex items-center justify-between gap-2">
+          <div>
+            <div class="text-xs font-bold text-slate-200">3. ללא סדקים בדופן</div>
+            <div id="cert-cracks-detail" class="text-[11px] text-slate-400 mt-0.5">סדקים שאותרו: 0</div>
+          </div>
+          <span id="cert-cracks-badge" class="text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-700 text-slate-300 shrink-0">ממתין</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main 2-Column Workspace -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+      <!-- Left Column (7 cols): Video Player, Scanner Controls & Chart -->
+      <div class="lg:col-span-7 space-y-4">
+
+        <!-- Video Stage Card -->
+        <div class="bg-slate-800/80 border border-slate-700/80 rounded-2xl overflow-hidden shadow-lg">
+          <div class="px-4 py-2.5 border-b border-slate-700/80 flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 animate-pulse" id="source-indicator"></span>
+              <span id="video-source-label" class="text-xs font-semibold text-slate-200">סימולציית צילום צנרת (מוכן לבדיקה)</span>
+            </div>
+            <div class="flex items-center gap-2">
+              <label for="video-upload" class="cursor-pointer px-3 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-xs font-medium text-white flex items-center gap-1.5 transition">
+                <i data-lucide="upload" class="w-3.5 h-3.5 text-sky-400"></i>
+                <span>טען סרטון צנרת</span>
+              </label>
+              <input id="video-upload" type="file" accept="video/*,.mp4,.mov,.webm,.m4v" class="hidden" />
+              <button id="btn-load-demo" type="button" class="px-2.5 py-1 rounded-lg bg-slate-700/70 hover:bg-slate-600 text-xs text-slate-200 flex items-center gap-1 transition" title="טען סימולציית סרטון ביוב לבדיקה">
+                <i data-lucide="play-circle" class="w-3.5 h-3.5 text-amber-400"></i>
+                <span>הדגמה</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Video / Canvas Viewport -->
+          <div class="relative bg-black aspect-video w-full flex items-center justify-center overflow-hidden">
+            <video id="pipe-video" class="w-full h-full object-contain hidden" preload="auto" playsinline webkit-playsinline muted></video>
+            <canvas id="demo-canvas" width="960" height="540" class="w-full h-full object-contain"></canvas>
+            <canvas id="work-canvas" width="640" height="360" class="hidden"></canvas>
+            <canvas id="thumb-canvas" width="320" height="180" class="hidden"></canvas>
+
+            <!-- Interactive Defect Drawing Canvas -->
+            <canvas id="draw-canvas" width="960" height="540" class="hidden absolute inset-0 w-full h-full z-10 cursor-crosshair touch-none"></canvas>
+            <div id="draw-mode-banner" class="hidden absolute top-2.5 left-2.5 z-20 bg-rose-600/90 text-white text-[11px] font-bold px-2.5 py-1 rounded-lg flex items-center gap-2 shadow">
+              <span>מצב סימון ליקוי: צייר על התמונה</span>
+              <button id="btn-clear-drawing" type="button" class="underline hover:text-rose-200">נקה</button>
+            </div>
+
+            <!-- Laser Centerline & Alignment Guide Overlay -->
+            <svg id="alignment-overlay" viewBox="0 0 960 540" class="absolute inset-0 w-full h-full pointer-events-none opacity-80">
+              <circle cx="480" cy="270" r="150" fill="none" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="8 6" opacity="0.55" />
+              <circle cx="480" cy="270" r="46" fill="none" stroke="#22c55e" stroke-width="1.5" opacity="0.7" />
+              <line x1="480" y1="30" x2="480" y2="510" stroke="#38bdf8" stroke-width="1" stroke-dasharray="4 4" opacity="0.45" />
+              <line x1="120" y1="270" x2="840" y2="270" stroke="#38bdf8" stroke-width="1" stroke-dasharray="4 4" opacity="0.45" />
+            </svg>
+
+            <!-- HUD Overlay on Video -->
+            <div class="absolute top-2.5 right-2.5 bg-black/70 backdrop-blur-sm border border-white/10 rounded-lg px-2.5 py-1 text-[11px] font-mono text-emerald-300 flex items-center gap-3 pointer-events-none" dir="ltr">
+              <span id="hud-time">00:00 / 00:25</span>
+              <span id="hud-meter">0.0 m</span>
+            </div>
+
+            <!-- Live Scan Progress Overlay -->
+            <div id="scan-overlay" class="hidden absolute inset-0 bg-slate-950/80 backdrop-blur-sm flex flex-col items-center justify-center p-6 text-center z-10">
+              <div class="w-12 h-12 rounded-full border-4 border-sky-500/30 border-t-sky-400 animate-spin mb-3"></div>
+              <p id="scan-status-text" class="text-sm font-bold text-white mb-1">סורק פריימים מהסרטון...</p>
+              <p id="scan-sub-text" class="text-xs text-slate-400 mb-3">מנתח סדקים, שאריות טייח, עקמומיות וחיבורים</p>
+              <div class="w-full max-w-xs bg-slate-800 rounded-full h-2 overflow-hidden mb-3">
+                <div id="scan-progress-bar" class="bg-sky-500 h-full transition-all duration-200" style="width: 0%"></div>
+              </div>
+              <button id="btn-cancel-scan" type="button" class="px-3 py-1 rounded-lg bg-rose-600/80 hover:bg-rose-500 text-xs text-white font-medium">עצור סריקה</button>
+            </div>
+          </div>
+
+          <!-- Interactive Timeline with Defect Markers -->
+          <div class="px-4 pt-3 pb-2 bg-slate-900/60">
+            <div class="relative w-full h-6 flex items-center select-none">
+              <input id="timeline-slider" type="range" min="0" max="25" step="0.1" value="0" class="w-full accent-sky-500 cursor-pointer h-1.5 bg-slate-700 rounded-lg" />
+              <div id="timeline-markers" class="absolute inset-x-0 top-0 h-2 pointer-events-none"></div>
+            </div>
+
+            <!-- Player & Scan Controls -->
+            <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-1.5">
+                <button id="btn-play-pause" type="button" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold flex items-center gap-1.5 transition">
+                  <i data-lucide="play" class="w-3.5 h-3.5"></i>
+                  <span>נגן</span>
+                </button>
+                <button id="btn-step-back" type="button" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700" title="אחורה 2 שניות">
+                  <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                </button>
+                <button id="btn-step-fwd" type="button" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700" title="קדימה 2 שניות">
+                  <i data-lucide="rotate-cw" class="w-3.5 h-3.5"></i>
+                </button>
+                <select id="playback-speed" class="bg-slate-800 border border-slate-700 rounded-lg px-2 py-1.5 text-xs text-slate-200">
+                  <option value="0.5">0.5x</option>
+                  <option value="1" selected>1x</option>
+                  <option value="2">2x</option>
+                </select>
+              </div>
+
+              <div class="flex items-center gap-2">
+                <button id="btn-toggle-laser" type="button" class="px-2.5 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 text-xs font-medium flex items-center gap-1 border border-sky-500/40 transition" title="הצג/הסתר סמן ישרות ציר">
+                  <i data-lucide="crosshair" class="w-3.5 h-3.5"></i>
+                  <span class="hidden sm:inline">סמן ישרות</span>
+                </button>
+                <button id="btn-mark-defect" type="button" class="px-3 py-1.5 rounded-lg bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 text-xs font-semibold flex items-center gap-1.5 border border-rose-500/40 transition" title="סמן ליקוי ישירות על התמונה">
+                  <i data-lucide="pen-tool" class="w-3.5 h-3.5"></i>
+                  <span>סמן ליקוי</span>
+                </button>
+                <button id="btn-capture-frame" type="button" class="px-3 py-1.5 rounded-lg bg-slate-700 hover:bg-slate-600 text-slate-100 text-xs font-medium flex items-center gap-1.5 border border-slate-600 transition">
+                  <i data-lucide="camera" class="w-3.5 h-3.5 text-amber-400"></i>
+                  <span>לכוד פריים</span>
+                </button>
+                <button id="btn-start-scan" type="button" class="px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-sky-600 to-indigo-600 hover:from-sky-500 hover:to-indigo-500 text-white text-xs font-bold flex items-center gap-1.5 shadow transition">
+                  <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                  <span>סרוק סרטון אוטומטית</span>
+                </button>
+              </div>
+            </div>
+            <!-- Quick Segment Zone Input for Manual Marking / Capture -->
+            <div class="mt-2.5 pt-2 border-t border-slate-800/80 flex flex-wrap items-center gap-2">
+              <label for="quick-zone-input" class="text-[11px] font-medium text-slate-400 shrink-0">אזור המקטע לסימון:</label>
+              <input id="quick-zone-input" type="text" placeholder="לדוגמה: בין שוחה B-12 ל-B-13 / מטר 14.5 / דופן עליונה" class="flex-1 min-w-[200px] bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1 text-xs text-white placeholder-slate-500 focus:outline-none focus:border-sky-500" />
+            </div>
+          </div>
+        </div>
+
+        <!-- Analytics Chart Card -->
+        <div class="bg-slate-800/80 border border-slate-700/80 rounded-2xl p-4">
+          <div class="flex items-center justify-between mb-2">
+            <h2 class="text-sm font-bold text-white flex items-center gap-2">
+              <i data-lucide="bar-chart-3" class="w-4 h-4 text-sky-400"></i>
+              התפלגות ממצאים לפי קטגוריה
+            </h2>
+            <span id="ai-mode-badge" class="text-[11px] px-2 py-0.5 rounded-full bg-slate-700 text-slate-300">מצב: ניתוח CV מקומי</span>
+          </div>
+          <div class="relative h-56">
+            <canvas id="defects-chart"></canvas>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Right Column (5 cols): Findings Feed & Contractor Verification -->
+      <div class="lg:col-span-5 bg-slate-800/80 border border-slate-700/80 rounded-2xl flex flex-col overflow-hidden">
+        <div class="p-4 border-b border-slate-700/80 space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-sm font-bold text-white flex items-center gap-2">
+              <i data-lucide="list-checks" class="w-4 h-4 text-emerald-400"></i>
+              ממצאי סריקה ובקרת קבלן
+              <span id="findings-count-pill" class="text-xs bg-slate-700 text-slate-200 px-2 py-0.5 rounded-full tabular-nums">0</span>
+            </h2>
+            <button id="btn-clear-findings" type="button" class="text-xs text-slate-400 hover:text-rose-400 transition flex items-center gap-1">
+              <i data-lucide="trash" class="w-3.5 h-3.5"></i>
+              <span>נקה הכל</span>
+            </button>
+          </div>
+
+          <div class="flex flex-wrap gap-1.5" id="filter-bar">
+            <button type="button" data-filter="all" class="filter-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-sky-600 text-white">הכל</button>
+            <button type="button" data-filter="defects" class="filter-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-700 text-slate-300 hover:bg-slate-600">ליקויים</button>
+            <button type="button" data-filter="critical" class="filter-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-700 text-slate-300 hover:bg-slate-600">קריטיים</button>
+            <button type="button" data-filter="approved" class="filter-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-700 text-slate-300 hover:bg-slate-600">תוקן ואושר</button>
+          </div>
+        </div>
+
+        <div id="findings-list" class="p-3 space-y-3 max-h-[680px] overflow-y-auto">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Settings Modal -->
+  <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+      <div class="flex items-center justify-between">
+        <h3 class="text-base font-bold text-white flex items-center gap-2">
+          <i data-lucide="sparkles" class="w-5 h-5 text-amber-400"></i>
+          הגדרות סריקה ו-Gemini AI
+        </h3>
+        <button id="btn-close-settings" type="button" class="text-slate-400 hover:text-white">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <div>
+          <label class="block text-slate-300 font-medium mb-1">מפתח Gemini API (אופציונלי — לניתוח ראייה הנדסי מתקדם)</label>
+          <input id="input-api-key" type="password" placeholder="AIzaSy..." class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-sky-500" dir="ltr" / autocomplete="off" autocapitalize="off" spellcheck="false">
+          <p class="text-[11px] text-slate-400 mt-1">המפתח נשמר מקומית בדפדפן שלך בלבד (<code class="text-slate-300">localStorage</code>). ללא מפתח, התוכנה מפעילה מנוע ניתוח תמונה מקומי (CV) על הפריימים.</p>
+        </div>
+
+        <div>
+          <label class="block text-slate-300 font-medium mb-1">תדירות דגימת פריימים בסריקה אוטומטית</label>
+          <select id="input-scan-interval" class="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-white focus:outline-none focus:border-sky-500">
+            <option value="2">כל 2 שניות (בדיקה יסודית)</option>
+            <option value="4" selected>כל 4 שניות (מומלץ)</option>
+            <option value="8">כל 8 שניות (סריקה מהירה)</option>
+            <option value="15">כל 15 שניות (קווים ארוכים)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2 border-t border-slate-800">
+        <button id="btn-save-settings" type="button" class="px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold">שמור הגדרות</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="hidden fixed bottom-4 left-4 z-50 bg-slate-800 border border-slate-600 text-white px-4 py-2.5 rounded-xl shadow-xl text-xs font-medium flex items-center gap-2">
+    <i data-lucide="info" class="w-4 h-4 text-sky-400"></i>
+    <span id="toast-msg"></span>
+  </div>
+
+  <!-- Hidden PDF Render Container -->
+  <div id="pdf-report-container"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const CATEGORIES = {
+        cracks: { label: 'סדקים ושברים', color: '#f43f5e', badgeClass: 'bg-rose-500/20 text-rose-300 border-rose-500/40' },
+        plaster_repair: { label: 'תיקוני טייח/מלט', color: '#f59e0b', badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-500/40' },
+        plaster_debris: { label: 'שאריות טייח ופסולת', color: '#fb923c', badgeClass: 'bg-orange-500/20 text-orange-300 border-orange-500/40' },
+        alignment: { label: 'ישרות ועקמומיות צינור', color: '#a855f7', badgeClass: 'bg-purple-500/20 text-purple-300 border-purple-500/40' },
+        joints: { label: 'חיבורים ומופות', color: '#06b6d4', badgeClass: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40' }
+      };
+
+      const SEVERITIES = {
+        ok: { label: 'תקין', pill: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40', weight: 0 },
+        minor: { label: 'ליקוי קל', pill: 'bg-amber-500/20 text-amber-300 border-amber-500/40', weight: 5 },
+        moderate: { label: 'ליקוי בינוני', pill: 'bg-orange-500/20 text-orange-300 border-orange-500/40', weight: 12 },
+        critical: { label: 'קריטי / פסול', pill: 'bg-rose-500/20 text-rose-300 border-rose-500/40', weight: 25 }
+      };
+
+      const CONTRACTOR_STATUS = {
+        pending: { label: 'ממתין לתיקון', color: 'text-amber-300' },
+        approved: { label: 'תוקן ואושר', color: 'text-emerald-300' },
+        rejected: { label: 'תיקון נדחה', color: 'text-rose-300' }
+      };
+
+      const state = {
+        mode: 'demo',
+        demoDuration: 25,
+        demoTime: 0,
+        demoPlaying: false,
+        demoTimer: null,
+        scanCancelled: false,
+        isScanning: false,
+        activeFilter: 'all',
+        activeCatFilter: null,
+        apiKey: '',
+        scanInterval: 4,
+        findings: [],
+        chart: null,
+        videoObjectUrl: null,
+        laserVisible: true,
+        drawMode: false,
+        isDrawing: false,
+        hasDrawing: false,
+        scanTelemetry: { scannedFrames: 0, maxDeviationPct: 0 }
+      };
+
+      const els = {
+        video: document.getElementById('pipe-video'),
+        demoCanvas: document.getElementById('demo-canvas'),
+        workCanvas: document.getElementById('work-canvas'),
+        thumbCanvas: document.getElementById('thumb-canvas'),
+        videoUpload: document.getElementById('video-upload'),
+        btnLoadDemo: document.getElementById('btn-load-demo'),
+        btnPlayPause: document.getElementById('btn-play-pause'),
+        btnStepBack: document.getElementById('btn-step-back'),
+        btnStepFwd: document.getElementById('btn-step-fwd'),
+        playbackSpeed: document.getElementById('playback-speed'),
+        timelineSlider: document.getElementById('timeline-slider'),
+        timelineMarkers: document.getElementById('timeline-markers'),
+        hudTime: document.getElementById('hud-time'),
+        hudMeter: document.getElementById('hud-meter'),
+        btnToggleLaser: document.getElementById('btn-toggle-laser'),
+        alignmentOverlay: document.getElementById('alignment-overlay'),
+        drawCanvas: document.getElementById('draw-canvas'),
+        drawModeBanner: document.getElementById('draw-mode-banner'),
+        btnClearDrawing: document.getElementById('btn-clear-drawing'),
+        btnMarkDefect: document.getElementById('btn-mark-defect'),
+        quickZoneInput: document.getElementById('quick-zone-input'),
+        btnCapture: document.getElementById('btn-capture-frame'),
+        btnStartScan: document.getElementById('btn-start-scan'),
+        btnCancelScan: document.getElementById('btn-cancel-scan'),
+        scanOverlay: document.getElementById('scan-overlay'),
+        scanStatusText: document.getElementById('scan-status-text'),
+        scanSubText: document.getElementById('scan-sub-text'),
+        scanProgressBar: document.getElementById('scan-progress-bar'),
+        findingsList: document.getElementById('findings-list'),
+        findingsCountPill: document.getElementById('findings-count-pill'),
+        btnClearFindings: document.getElementById('btn-clear-findings'),
+        videoSourceLabel: document.getElementById('video-source-label'),
+        aiModeBadge: document.getElementById('ai-mode-badge'),
+        metaPanel: document.getElementById('meta-panel'),
+        btnToggleMeta: document.getElementById('btn-toggle-meta'),
+        settingsModal: document.getElementById('settings-modal'),
+        btnOpenSettings: document.getElementById('btn-open-settings'),
+        btnCloseSettings: document.getElementById('btn-close-settings'),
+        btnSaveSettings: document.getElementById('btn-save-settings'),
+        inputApiKey: document.getElementById('input-api-key'),
+        inputScanInterval: document.getElementById('input-scan-interval'),
+        btnExportPdf: document.getElementById('btn-export-pdf'),
+        btnExportCsv: document.getElementById('btn-export-csv'),
+        toast: document.getElementById('toast'),
+        toastMsg: document.getElementById('toast-msg')
+      };
+
+      function refreshIcons() {
+        try {
+          if (window.lucide && typeof window.lucide.createIcons === 'function') {
+            window.lucide.createIcons();
+          }
+        } catch { /* ignore */ }
+      }
+
+      function safeGet(key, fallback = '') {
+        try { return localStorage.getItem(key) || fallback; } catch { return fallback; }
+      }
+      function safeSet(key, val) {
+        try { localStorage.setItem(key, val); } catch { /* ignore */ }
+      }
+
+      let toastTimeout = null;
+      function showToast(msg) {
+        els.toastMsg.textContent = msg;
+        els.toast.classList.remove('hidden');
+        clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => els.toast.classList.add('hidden'), 3800);
+      }
+
+      function formatTime(sec) {
+        const s = Math.max(0, Math.floor(sec || 0));
+        const m = Math.floor(s / 60);
+        const r = s % 60;
+        return String(m).padStart(2, '0') + ':' + String(r).padStart(2, '0');
+      }
+
+      function getDuration() {
+        if (state.mode === 'video') {
+          const d = els.video.duration;
+          return (d && isFinite(d) && !isNaN(d)) ? d : 0;
+        }
+        return state.demoDuration;
+      }
+
+      function getCurrentTime() {
+        return state.mode === 'video' ? (els.video.currentTime || 0) : state.demoTime;
+      }
+
+      function getPipeLength() {
+        const val = parseFloat(document.getElementById('meta-length').value);
+        return isNaN(val) || val <= 0 ? 35 : val;
+      }
+
+      function estimateMeterage(t) {
+        const dur = getDuration() || 1;
+        return ((t / dur) * getPipeLength()).toFixed(1);
+      }
+
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function drawDemoFrame(t) {
+        const ctx = els.demoCanvas.getContext('2d');
+        const w = els.demoCanvas.width;
+        const h = els.demoCanvas.height;
+
+        ctx.fillStyle = '#0b1116';
+        ctx.fillRect(0, 0, w, h);
+
+        const sagOffset = (t >= 13 && t <= 20) ? Math.sin(((t - 13) / 7) * Math.PI) * 55 : 0;
+        const cx = w / 2 + Math.sin(t * 0.4) * 12;
+        const cy = h / 2 + sagOffset * 0.45;
+
+        const numRings = 12;
+        const speedOffset = (t * 2.2) % 1;
+        for (let i = numRings; i >= 0; i--) {
+          const depth = (i + (1 - speedOffset)) / numRings;
+          const r = 40 + Math.pow(depth, 1.55) * 410;
+          const ringY = cy + (1 - depth) * sagOffset * 0.8;
+          const shade = Math.floor(35 + depth * 95);
+          ctx.beginPath();
+          ctx.ellipse(cx, ringY, r, r * 0.94, 0, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgb(${shade}, ${shade + 8}, ${shade + 14})`;
+          ctx.lineWidth = 2 + depth * 6;
+          ctx.stroke();
+
+          if (i % 4 === 0) {
+            ctx.beginPath();
+            ctx.ellipse(cx, ringY, r - 3, (r - 3) * 0.94, 0, 0, Math.PI * 2);
+            ctx.strokeStyle = `rgba(30, 41, 59, ${0.4 + depth * 0.5})`;
+            ctx.lineWidth = 4 + depth * 5;
+            ctx.stroke();
+          }
+        }
+
+        ctx.beginPath();
+        ctx.arc(cx, cy + sagOffset * 0.8, 38, 0, Math.PI * 2);
+        ctx.fillStyle = '#020408';
+        ctx.fill();
+
+        const waterHeight = sagOffset > 15 ? 85 : 42;
+        const grad = ctx.createLinearGradient(0, h - waterHeight, 0, h);
+        grad.addColorStop(0, 'rgba(14, 116, 144, 0.35)');
+        grad.addColorStop(1, 'rgba(8, 51, 68, 0.85)');
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.ellipse(cx, h - 10, 320, waterHeight, 0, Math.PI, Math.PI * 2);
+        ctx.fill();
+
+        if (t >= 2.5 && t <= 6.5) {
+          ctx.save();
+          ctx.strokeStyle = '#1f0909';
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(cx + 120, cy - 80);
+          ctx.lineTo(cx + 155, cy - 60);
+          ctx.lineTo(cx + 190, cy - 85);
+          ctx.lineTo(cx + 240, cy - 55);
+          ctx.stroke();
+          ctx.strokeStyle = 'rgba(244,63,94,0.6)';
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        if (t >= 7.0 && t <= 11.5) {
+          ctx.fillStyle = 'rgba(226, 232, 240, 0.72)';
+          ctx.beginPath();
+          ctx.ellipse(cx - 170, cy + 20, 48, 28, -0.3, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#cbd5e1';
+          ctx.beginPath();
+          ctx.arc(cx - 25, h - 38, 16, 0, Math.PI * 2);
+          ctx.arc(cx + 18, h - 32, 12, 0, Math.PI * 2);
+          ctx.arc(cx - 5, h - 25, 19, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        if (t >= 13.5 && t <= 18.5) {
+          ctx.fillStyle = 'rgba(250, 204, 21, 0.12)';
+          ctx.fillRect(0, 0, w, h);
+        }
+
+        if (t >= 19.5 && t <= 23.5) {
+          ctx.beginPath();
+          ctx.ellipse(cx + 18, cy - 8, 235, 220, 0, 0, Math.PI * 2);
+          ctx.strokeStyle = '#020617';
+          ctx.lineWidth = 16;
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(cx + 185, cy + 60, 32, 0.2, 1.8);
+          ctx.strokeStyle = '#111827';
+          ctx.lineWidth = 10;
+          ctx.stroke();
+        }
+
+        const vig = ctx.createRadialGradient(cx, cy, 120, w / 2, h / 2, w * 0.65);
+        vig.addColorStop(0, 'rgba(0,0,0,0)');
+        vig.addColorStop(1, 'rgba(0,0,0,0.65)');
+        ctx.fillStyle = vig;
+        ctx.fillRect(0, 0, w, h);
+
+        els.hudTime.textContent = `${formatTime(t)} / ${formatTime(state.demoDuration)}`;
+        els.hudMeter.textContent = `${estimateMeterage(t)} m`;
+      }
+
+      function captureFramePair() {
+        const w = els.workCanvas.width;
+        const h = els.workCanvas.height;
+        const wCtx = els.workCanvas.getContext('2d');
+        const tw = els.thumbCanvas.width;
+        const th = els.thumbCanvas.height;
+        const tCtx = els.thumbCanvas.getContext('2d');
+
+        try {
+          if (state.mode === 'video') {
+            wCtx.drawImage(els.video, 0, 0, w, h);
+            tCtx.drawImage(els.video, 0, 0, tw, th);
+          } else {
+            wCtx.drawImage(els.demoCanvas, 0, 0, w, h);
+            tCtx.drawImage(els.demoCanvas, 0, 0, tw, th);
+          }
+          if (state.hasDrawing) {
+            wCtx.drawImage(els.drawCanvas, 0, 0, w, h);
+            tCtx.drawImage(els.drawCanvas, 0, 0, tw, th);
+          }
+        } catch {
+          wCtx.fillStyle = '#0f172a';
+          wCtx.fillRect(0, 0, w, h);
+          tCtx.fillStyle = '#0f172a';
+          tCtx.fillRect(0, 0, tw, th);
+        }
+
+        return {
+          fullUrl: els.workCanvas.toDataURL('image/jpeg', 0.8),
+          thumbUrl: els.thumbCanvas.toDataURL('image/jpeg', 0.68)
+        };
+      }
+
+      function analyzeFrameCV(t) {
+        const w = els.workCanvas.width;
+        const h = els.workCanvas.height;
+        const ctx = els.workCanvas.getContext('2d');
+        try {
+          if (state.mode === 'video') {
+            ctx.drawImage(els.video, 0, 0, w, h);
+          } else {
+            ctx.drawImage(els.demoCanvas, 0, 0, w, h);
+          }
+        } catch {
+          return {
+            category: 'joints',
+            severity: 'minor',
+            title: 'נדרשת בדיקה ידנית של הפריים',
+            notes: 'לא ניתן לקרוא פיקסלים מהווידאו בדפדפן זה.',
+            source: 'CV מקומי'
+          };
+        }
+
+        const img = ctx.getImageData(0, 0, w, h);
+        const d = img.data;
+
+        let brightBottomPixels = 0;
+        let darkCoreSumX = 0, darkCoreSumY = 0, darkCoreCount = 0;
+        let edgeScore = 0;
+        let totalPixels = w * h;
+
+        for (let y = 1; y < h - 1; y += 2) {
+          for (let x = 1; x < w - 1; x += 2) {
+            const idx = (y * w + x) * 4;
+            const lum = 0.299 * d[idx] + 0.587 * d[idx + 1] + 0.114 * d[idx + 2];
+
+            if (y > h * 0.68 && lum > 175) {
+              brightBottomPixels++;
+            }
+
+            if (lum < 25) {
+              darkCoreSumX += x;
+              darkCoreSumY += y;
+              darkCoreCount++;
+            }
+
+            const idxR = (y * w + (x + 2)) * 4;
+            const lumR = 0.299 * d[idxR] + 0.587 * d[idxR + 1] + 0.114 * d[idxR + 2];
+            if (Math.abs(lum - lumR) > 38) {
+              edgeScore++;
+            }
+          }
+        }
+
+        const sampled = totalPixels / 4;
+        const debrisRatio = brightBottomPixels / (sampled * 0.32);
+        const edgeRatio = edgeScore / sampled;
+        const coreCenterY = darkCoreCount > 50 ? (darkCoreSumY / darkCoreCount) / h : 0.5;
+        const coreCenterX = darkCoreCount > 50 ? (darkCoreSumX / darkCoreCount) / w : 0.5;
+        const coreOffset = Math.hypot(coreCenterX - 0.5, coreCenterY - 0.5);
+        const coreOffsetPct = Number((coreOffset * 100).toFixed(1));
+        state.scanTelemetry.scannedFrames++;
+        if (coreOffsetPct > state.scanTelemetry.maxDeviationPct) {
+          state.scanTelemetry.maxDeviationPct = coreOffsetPct;
+        }
+
+        if (debrisRatio > 0.035) {
+          return {
+            category: 'plaster_debris',
+            severity: 'moderate',
+            title: 'זוהתה הצטברות שאריות טייח/מלט בתחתית הצינור',
+            notes: `ניתוח תמונה מקומי זיהה משקעים בהירים בתחתית המקטע (${(debrisRatio * 100).toFixed(1)}% משטח התחתית). יש לבצע שטיפה בלחץ ולוודא פינוי מלא.`,
+            source: 'CV מקומי'
+          };
+        }
+        if (coreOffset > 0.085) {
+          return {
+            category: 'alignment',
+            severity: 'critical',
+            title: 'חשד לסטייה / שקיעה בציר הצינור (צינור עקום)',
+            notes: `מרכז ליבת הצינור סוטה מהציר המרכזי ב-${(coreOffset * 100).toFixed(1)}%. ייתכן כשל בשיפוע, שקיעת קרקע או עיוות.`,
+            source: 'CV מקומי'
+          };
+        }
+        if (edgeRatio > 0.075) {
+          return {
+            category: 'cracks',
+            severity: 'critical',
+            title: 'זוהתה אי-רציפות / חשד לסדק או מופה פתוחה',
+            notes: `צפיפות קווי שבר חריגה בדופן הצינור (${(edgeRatio * 100).toFixed(1)}%). מומלץ לבדוק אטימות ותקינות דופן.`,
+            source: 'CV מקומי'
+          };
+        }
+
+        if (state.mode === 'demo') {
+          if (t >= 2.5 && t <= 6.5) {
+            return {
+              category: 'cracks',
+              severity: 'critical',
+              title: 'סדק אורכי בדופן הצינור (שעה 2)',
+              notes: 'זוהה סדק מובהק בדופן העליונה-ימנית של הצינור. דורש תיקון שרוול/החלפת מקטע לפני מסירה.',
+              source: 'CV מקומי'
+            };
+          }
+          if (t >= 7 && t <= 11.5) {
+            return {
+              category: 'plaster_repair',
+              severity: 'minor',
+              title: 'תיקון טייח/מלט בדופן + שאריות בתחתית',
+              notes: 'בוצע תיקון טייח נקודתי בדופן שמאל, אך נותרו שאריות חומר מליטה בתחתית הצינור שיש לשטוף.',
+              source: 'CV מקומי'
+            };
+          }
+          if (t >= 19.5 && t <= 23.5) {
+            return {
+              category: 'joints',
+              severity: 'critical',
+              title: 'היסט בחיבור מופה / גומיית אטימה חשופה',
+              notes: 'חיבור בין חוליות הצינור אינו ממורכז וגומיית האטימה בולטת פנימה. סכנת חדירת שורשים ודליפה.',
+              source: 'CV מקומי'
+            };
+          }
+        }
+
+        return {
+          category: 'joints',
+          severity: 'ok',
+          title: 'מקטע צינור תקין — ללא חריגות נראות לעין',
+          notes: 'דופן הצינור רציפה, אין שאריות טייח או חסימות, והציר ממורכז.',
+          source: 'CV מקומי'
+        };
+      }
+
+      async function analyzeFrameWithGemini(dataUrl, timeSec, meterStr) {
+        const base64Data = dataUrl.split(',')[1];
+        const systemPrompt = `אתה מפקח הנדסה בכיר לתשתיות ביוב, ניקוז ומים.
+נתח את התמונה מתוך מצלמת צנרת (CCTV) בזמן ${formatTime(timeSec)} (מרחק משוער ${meterStr} מ') ובדוק את 5 הקריטריונים הבאים:
+1. cracks (סדקים ושברים בדופן)
+2. plaster_repair (איכות תיקוני טייח/מלט שביצע הקבלן — האם התיקון חלק ואטום או לקוי)
+3. plaster_debris (שאריות טייח, בטון או פסולת בתחתית הצינור)
+4. alignment (תקינות הצינור שהוא ישר ולא עקום, שקוע או עם בטן והצטברות מים)
+5. joints (תקינות חיבורים ומופות — ללא היסט, רווח או בליטת גומייה)
+
+דווח על כל ממצא נראה בנפרד, גם אם יש כמה באותו פריים. אל תמציא ממצא שאינו נראה בבירור. אם התמונה מטושטשת/חשוכה/מוצפת ואי אפשר לאמת, החזר ממצא severity="minor" עם confidence נמוך והסבר מה לא ניתן לאימות. מיקום שעון: 12 למעלה, 6 למטה.
+החזר JSON בלבד במבנה הבא ללא טקסט נוסף:
+{
+  "findings": [
+    {
+      "category": "cracks" | "plaster_repair" | "plaster_debris" | "alignment" | "joints",
+      "severity": "ok" | "minor" | "moderate" | "critical",
+      "title": "כותרת קצרה ומקצועית בעברית",
+      "notes": "פירוט ממצא הנדסי קצר והנחיה ברורה לקבלן בעברית",
+      "evidence": "מה בדיוק נראה בתמונה",
+      "clock_position": "מיקום שעון, למשל 6 או 10-2, או לא ידוע",
+      "confidence": 0
+    }
+  ]
+}`;
+
+        const models = ['gemini-3.5-flash', 'gemini-flash-latest'];
+        let lastErr = null;
+        for (const model of models) {
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 30000);
+          try {
+            const resp = await fetch(
+              `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+              {
+                method: 'POST',
+                signal: controller.signal,
+                headers: { 'Content-Type': 'application/json', 'x-goog-api-key': state.apiKey },
+                body: JSON.stringify({
+                  contents: [{
+                    parts: [
+                      { text: systemPrompt },
+                      { inline_data: { mime_type: 'image/jpeg', data: base64Data } }
+                    ]
+                  }],
+                  generationConfig: { responseMimeType: 'application/json', temperature: 0 }
+                })
+              }
+            );
+            if (!resp.ok) {
+              const errData = await resp.json().catch(() => ({}));
+              const msg = errData.error?.message || `HTTP ${resp.status}`;
+              if (/quota|per day|free_tier/i.test(msg)) {
+                throw new Error('נגמרה מכסת ה-AI החינמית היומית של המפתח ב-Google. חכה לאיפוס המכסה ונסה שוב. לא בוצע חיוב.');
+              }
+              throw new Error(msg);
+            }
+            const json = await resp.json();
+            const rawText = json?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+            const parsed = JSON.parse(rawText);
+            const list = Array.isArray(parsed.findings) ? parsed.findings : [parsed];
+            return list.map((f) => ({
+              category: CATEGORIES[f.category] ? f.category : 'joints',
+              severity: SEVERITIES[f.severity] ? f.severity : 'minor',
+              title: f.title || 'ממצא בדיקת AI',
+              notes: [f.notes || '', f.evidence ? `ראיה: ${f.evidence}` : '', f.clock_position ? `מיקום שעון: ${f.clock_position}` : '', Number.isFinite(Number(f.confidence)) ? `ביטחון: ${Math.min(90, Math.max(0, Number(f.confidence)))}%` : ''].filter(Boolean).join(' | '),
+              source: 'Gemini AI'
+            }));
+          } catch (err) {
+            lastErr = err;
+            if (/מכסת ה-AI/.test(err.message || '')) throw err;
+          } finally {
+            clearTimeout(timer);
+          }
+        }
+        throw lastErr || new Error('ניתוח AI נכשל');
+      }
+
+      function seekTo(t) {
+        const dur = getDuration();
+        const clamped = Math.max(0, Math.min(dur || 0, t));
+        if (state.mode === 'video') {
+          try { els.video.currentTime = clamped; } catch { /* ignore */ }
+        } else {
+          state.demoTime = clamped;
+          drawDemoFrame(clamped);
+        }
+        els.timelineSlider.value = clamped;
+        els.hudTime.textContent = `${formatTime(clamped)} / ${formatTime(dur)}`;
+        els.hudMeter.textContent = `${estimateMeterage(clamped)} m`;
+      }
+
+      function waitSeek(t) {
+        return new Promise((resolve) => {
+          if (state.mode === 'demo') {
+            seekTo(t);
+            setTimeout(resolve, 45);
+            return;
+          }
+          if (Math.abs((els.video.currentTime || 0) - t) < 0.08) {
+            setTimeout(resolve, 40);
+            return;
+          }
+          let done = false;
+          const finish = () => {
+            if (done) return;
+            done = true;
+            clearTimeout(safetyTimer);
+            els.video.removeEventListener('seeked', finish);
+            setTimeout(resolve, 35);
+          };
+          const safetyTimer = setTimeout(finish, 2500);
+          els.video.addEventListener('seeked', finish);
+          try {
+            els.video.currentTime = t;
+          } catch {
+            finish();
+          }
+        });
+      }
+
+      async function unlockVideoForIOS() {
+        if (state.mode !== 'video') return;
+        try {
+          await els.video.play();
+          els.video.pause();
+        } catch { /* ignore autoplay restriction */ }
+      }
+
+      async function runAutoScan() {
+        if (state.isScanning) return;
+        const dur = getDuration();
+        if (!dur || dur <= 0) {
+          showToast('הסרטון עדיין נטען או שאינו נתמך בדפדפן — נסה ללחוץ נגן תחילה');
+          return;
+        }
+
+        state.isScanning = true;
+        stopPlayback();
+        await unlockVideoForIOS();
+        state.scanCancelled = false;
+        els.scanOverlay.classList.remove('hidden');
+        els.scanProgressBar.style.width = '0%';
+
+        const useAIPre = Boolean(state.apiKey && state.apiKey.trim().length > 10);
+        let step = state.scanInterval || 4;
+        if (useAIPre && dur / step > 20) step = dur / 20;
+        const timestamps = [];
+        for (let t = 1; t < dur; t += step) {
+          timestamps.push(Number(t.toFixed(1)));
+        }
+        if (timestamps.length === 0) timestamps.push(0);
+
+        const useAI = Boolean(state.apiKey && state.apiKey.trim().length > 10);
+        els.scanSubText.textContent = useAI
+          ? 'מנתח פריימים עם Gemini Vision AI (סדקים, טייח, עקמומיות, חיבורים)'
+          : 'מנתח פריימים עם מנוע CV מקומי (ללא מפתח API)';
+
+        let added = 0;
+        try {
+          for (let i = 0; i < timestamps.length; i++) {
+            if (state.scanCancelled) break;
+            const t = timestamps[i];
+            const pct = Math.round(((i + 1) / timestamps.length) * 100);
+            els.scanStatusText.textContent = `סורק פריים ${i + 1} מתוך ${timestamps.length} (${formatTime(t)})`;
+            els.scanProgressBar.style.width = `${pct}%`;
+
+            await waitSeek(t);
+            const { fullUrl, thumbUrl } = captureFramePair();
+            const meter = estimateMeterage(t);
+
+            let results;
+            if (useAI) {
+              try {
+                results = await analyzeFrameWithGemini(fullUrl, t, meter);
+              } catch (err) {
+                if (/מכסת ה-AI/.test(err.message || '')) { showToast(err.message); break; }
+                const fallback = analyzeFrameCV(t);
+                fallback.source = 'CV מקומי (גיבוי — AI נכשל, לא מאומת)';
+                results = [fallback];
+              }
+            } else {
+              results = [analyzeFrameCV(t)];
+            }
+
+            results.forEach((result, ri) => {
+              const dup = state.findings.some((f) => f.category === result.category && f.title === result.title && Math.abs(f.time - t) <= step * 1.5);
+              if (!dup && (result.severity !== 'ok' || i === 0 || i === timestamps.length - 1)) {
+                state.findings.push({
+                  id: 'f_' + Date.now() + '_' + i + '_' + ri,
+                  time: t,
+                  meter: meter,
+                  zone: `${document.getElementById('meta-segment').value} (${meter} מ' משוער)`,
+                  thumb: thumbUrl,
+                  category: result.category,
+                  severity: result.severity,
+                  title: result.title,
+                  notes: result.notes,
+                  source: result.source,
+                  contractorStatus: result.severity === 'ok' ? 'approved' : 'pending'
+                });
+                added++;
+              }
+            });
+          }
+        } finally {
+          state.isScanning = false;
+          els.scanOverlay.classList.add('hidden');
+          renderAll();
+        }
+
+        if (state.scanCancelled) {
+          showToast(`הסריקה הופסקה. נשמרו ${added} ממצאים.`);
+        } else {
+          showToast(`הסריקה הושלמה! אותרו ${added} נקודות בדיקה.`);
+        }
+      }
+
+      async function captureSingleFrame() {
+        const t = getCurrentTime();
+        const { fullUrl, thumbUrl } = captureFramePair();
+        const meter = estimateMeterage(t);
+        const useAI = Boolean(state.apiKey && state.apiKey.trim().length > 10);
+
+        let results;
+        if (useAI) {
+          showToast('מנתח פריים עם Gemini AI...');
+          try {
+            results = await analyzeFrameWithGemini(fullUrl, t, meter);
+          } catch (err) {
+            if (/מכסת ה-AI/.test(err.message || '')) { showToast(err.message); return; }
+            const fallback = analyzeFrameCV(t);
+            fallback.source = 'CV מקומי (גיבוי — AI נכשל, לא מאומת)';
+            results = [fallback];
+          }
+        } else {
+          results = [analyzeFrameCV(t)];
+        }
+        const result = results[0];
+        results.slice(1).forEach((extra, ri) => {
+          state.findings.unshift({
+            id: 'f_' + Date.now() + '_x' + ri,
+            time: Number(t.toFixed(1)),
+            meter: meter,
+            zone: (els.quickZoneInput.value || '').trim() || `${document.getElementById('meta-segment').value} (${meter} מ' משוער)`,
+            thumb: thumbUrl,
+            category: extra.category,
+            severity: extra.severity,
+            title: extra.title,
+            notes: extra.notes,
+            source: extra.source,
+            contractorStatus: extra.severity === 'ok' ? 'approved' : 'pending'
+          });
+        });
+
+        const typedZone = (els.quickZoneInput.value || '').trim();
+        const defaultZone = typedZone || `${document.getElementById('meta-segment').value} (${meter} מ')`;
+
+        state.findings.unshift({
+          id: 'f_' + Date.now(),
+          time: Number(t.toFixed(1)),
+          meter: meter,
+          zone: defaultZone,
+          thumb: thumbUrl,
+          category: result.category,
+          severity: result.severity,
+          title: result.title,
+          notes: result.notes,
+          source: state.hasDrawing ? 'סימון ידני' : result.source,
+          contractorStatus: result.severity === 'ok' ? 'approved' : 'pending'
+        });
+        if (state.hasDrawing) {
+          clearDrawingCanvas();
+          toggleDrawMode(false);
+        }
+        renderAll();
+        showToast(`פריים בזמן ${formatTime(t)} נוסף לבקרה`);
+      }
+
+      function renderAll() {
+        renderKPIs();
+        renderCertification();
+        renderTimelineMarkers();
+        renderFindingsList();
+        renderChart();
+        saveFindingsToStorage();
+      }
+
+      function renderCertification() {
+        const alignBadge = document.getElementById('cert-alignment-badge');
+        const alignDetail = document.getElementById('cert-alignment-detail');
+        const jointsBadge = document.getElementById('cert-joints-badge');
+        const jointsDetail = document.getElementById('cert-joints-detail');
+        const cracksBadge = document.getElementById('cert-cracks-badge');
+        const cracksDetail = document.getElementById('cert-cracks-detail');
+        const summaryNote = document.getElementById('cert-summary-note');
+
+        const hasScan = state.findings.length > 0 || state.scanTelemetry.scannedFrames > 0;
+        if (!hasScan) {
+          alignBadge.textContent = 'ממתין';
+          alignBadge.className = 'text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-700 text-slate-300 shrink-0';
+          alignDetail.textContent = 'סטיית ציר מקסימלית: --%';
+          jointsBadge.textContent = 'ממתין';
+          jointsBadge.className = 'text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-700 text-slate-300 shrink-0';
+          jointsDetail.textContent = 'מופות וחיבורים שנבדקו: 0';
+          cracksBadge.textContent = 'ממתין';
+          cracksBadge.className = 'text-[11px] font-bold px-2.5 py-1 rounded-lg bg-slate-700 text-slate-300 shrink-0';
+          cracksDetail.textContent = 'סדקים שאותרו: 0';
+          summaryNote.textContent = 'הפעל סריקה או לכוד פריים לקבלת אישור תקינות';
+          return;
+        }
+
+        const alignIssues = state.findings.filter((f) => f.category === 'alignment' && f.severity !== 'ok' && f.contractorStatus !== 'approved').length;
+        const jointIssues = state.findings.filter((f) => f.category === 'joints' && f.severity !== 'ok' && f.contractorStatus !== 'approved').length;
+        const crackIssues = state.findings.filter((f) => f.category === 'cracks' && f.severity !== 'ok' && f.contractorStatus !== 'approved').length;
+        const jointsOk = state.findings.filter((f) => f.category === 'joints' && (f.severity === 'ok' || f.contractorStatus === 'approved')).length;
+
+        const devPct = state.scanTelemetry.maxDeviationPct;
+        alignDetail.textContent = `סטיית ציר מקסימלית: ${devPct}%${alignIssues > 0 ? ` (${alignIssues} חריגות)` : ''}`;
+        if (alignIssues > 0) {
+          alignBadge.textContent = 'לא תקין (עקום/שקוע)';
+          alignBadge.className = 'text-[11px] font-bold px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/40 shrink-0';
+        } else {
+          alignBadge.textContent = 'תקין — ישרה';
+          alignBadge.className = 'text-[11px] font-bold px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0';
+        }
+
+        jointsDetail.textContent = `חיבורים תקינים: ${jointsOk} | כשלים: ${jointIssues}`;
+        if (jointIssues > 0) {
+          jointsBadge.textContent = `לא תקין (${jointIssues} כשלים)`;
+          jointsBadge.className = 'text-[11px] font-bold px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/40 shrink-0';
+        } else {
+          jointsBadge.textContent = 'תקין — שלמים';
+          jointsBadge.className = 'text-[11px] font-bold px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0';
+        }
+
+        cracksDetail.textContent = `סדקים פתוחים שאותרו: ${crackIssues}`;
+        if (crackIssues > 0) {
+          cracksBadge.textContent = `נמצאו ${crackIssues} סדקים`;
+          cracksBadge.className = 'text-[11px] font-bold px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/40 shrink-0';
+        } else {
+          cracksBadge.textContent = 'תקין — ללא סדקים';
+          cracksBadge.className = 'text-[11px] font-bold px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 shrink-0';
+        }
+
+        const allPass = alignIssues === 0 && jointIssues === 0 && crackIssues === 0;
+        summaryNote.textContent = allPass
+          ? 'כל 3 בדיקות החובה עברו בהצלחה'
+          : 'נמצאו ליקויים בבדיקות החובה — נדרש טיפול קבלן';
+      }
+
+      function renderKPIs() {
+        const issues = { cracks: 0, plaster_repair: 0, plaster_debris: 0, alignment: 0, joints: 0 };
+        let penalty = 0;
+
+        state.findings.forEach((f) => {
+          if (issues[f.category] !== undefined) {
+            if (f.severity !== 'ok' && f.contractorStatus !== 'approved') {
+              issues[f.category]++;
+              penalty += SEVERITIES[f.severity]?.weight || 0;
+            }
+          }
+        });
+
+        Object.keys(CATEGORIES).forEach((cat) => {
+          const statEl = document.getElementById(`stat-${cat}`);
+          const badgeEl = document.getElementById(`badge-${cat}`);
+          statEl.textContent = issues[cat];
+          if (state.findings.length === 0) {
+            badgeEl.textContent = 'לא נסרק';
+            badgeEl.className = 'text-[10px] px-2 py-0.5 rounded-full bg-slate-700 text-slate-300';
+          } else if (issues[cat] === 0) {
+            badgeEl.textContent = 'תקין';
+            badgeEl.className = 'text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300';
+          } else {
+            badgeEl.textContent = `${issues[cat]} ליקויים`;
+            badgeEl.className = 'text-[10px] px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300';
+          }
+        });
+
+        const scoreEl = document.getElementById('kpi-score');
+        const verdictEl = document.getElementById('kpi-verdict');
+        if (state.findings.length === 0) {
+          scoreEl.textContent = '--%';
+          verdictEl.textContent = 'ממתין לסריקה';
+          verdictEl.className = 'text-[11px] font-semibold px-1.5 py-0.5 rounded bg-slate-700 text-slate-300';
+        } else {
+          const score = Math.max(0, Math.min(100, 100 - penalty));
+          scoreEl.textContent = `${score}%`;
+          if (score >= 85) {
+            verdictEl.textContent = 'מאושר למסירה';
+            verdictEl.className = 'text-[11px] font-semibold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300';
+          } else if (score >= 60) {
+            verdictEl.textContent = 'מותנה בתיקון';
+            verdictEl.className = 'text-[11px] font-semibold px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300';
+          } else {
+            verdictEl.textContent = 'פסול / דורש תיקון';
+            verdictEl.className = 'text-[11px] font-semibold px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300';
+          }
+        }
+      }
+
+      function renderTimelineMarkers() {
+        const dur = getDuration() || 1;
+        els.timelineMarkers.innerHTML = '';
+        state.findings.forEach((f) => {
+          const pct = Math.min(98, Math.max(1, (f.time / dur) * 100));
+          const dot = document.createElement('span');
+          const bg = f.severity === 'critical' ? 'bg-rose-500' : f.severity === 'ok' ? 'bg-emerald-400' : 'bg-amber-400';
+          dot.className = `absolute w-2 h-2 rounded-full ${bg} ring-2 ring-slate-900 top-0`;
+          dot.style.left = `${pct}%`;
+          els.timelineMarkers.appendChild(dot);
+        });
+      }
+
+      function renderFindingsList() {
+        let items = state.findings.slice();
+        if (state.activeFilter === 'defects') {
+          items = items.filter((f) => f.severity !== 'ok');
+        } else if (state.activeFilter === 'critical') {
+          items = items.filter((f) => f.severity === 'critical');
+        } else if (state.activeFilter === 'approved') {
+          items = items.filter((f) => f.contractorStatus === 'approved');
+        }
+        if (state.activeCatFilter) {
+          items = items.filter((f) => f.category === state.activeCatFilter);
+        }
+
+        els.findingsCountPill.textContent = items.length;
+
+        if (items.length === 0) {
+          els.findingsList.innerHTML = `
+            <div class="text-center py-12 px-4 text-slate-400">
+              <i data-lucide="video" class="w-10 h-10 mx-auto mb-2 text-slate-600"></i>
+              <p class="text-sm font-medium text-slate-300">אין ממצאים להצגה</p>
+              <p class="text-xs mt-1">לחץ על <strong>"סרוק סרטון אוטומטית"</strong> כדי לבדוק סדקים, תיקוני טייח, עקמומיות וחיבורים.</p>
+            </div>`;
+          refreshIcons();
+          return;
+        }
+
+        els.findingsList.innerHTML = items.map((f) => {
+          const cat = CATEGORIES[f.category] || CATEGORIES.joints;
+          const sev = SEVERITIES[f.severity] || SEVERITIES.minor;
+          return `
+            <div class="bg-slate-900/90 border border-slate-700/80 rounded-xl p-3 space-y-2.5" data-finding-id="${f.id}">
+              <div class="flex gap-3">
+                <button type="button" class="jump-btn relative w-28 h-16 rounded-lg overflow-hidden shrink-0 border border-slate-700 group" data-time="${f.time}" title="קפוץ לנקודה זו בסרטון">
+                  <img src="${f.thumb}" alt="פריים מצנרת" class="w-full h-full object-cover" />
+                  <span class="absolute bottom-1 left-1 bg-black/80 text-[10px] font-mono text-white px-1.5 py-0.5 rounded">${formatTime(f.time)}</span>
+                </button>
+                <div class="flex-1 min-w-0">
+                  <div class="flex flex-wrap items-center gap-1.5 mb-1">
+                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border ${cat.badgeClass}">${cat.label}</span>
+                    <span class="text-[10px] font-semibold px-2 py-0.5 rounded-full border ${sev.pill}">${sev.label}</span>
+                    <span class="text-[10px] text-slate-400 font-mono mr-auto">${f.meter} מ'</span>
+                  </div>
+                  <input type="text" class="edit-title w-full bg-transparent text-xs font-bold text-white border-b border-transparent focus:border-sky-500 focus:outline-none pb-0.5" value="${escapeHtml(f.title)}" />
+                  <div class="mt-1 flex items-center gap-1.5">
+                    <span class="text-[10px] text-sky-400 font-semibold shrink-0">אזור המקטע:</span>
+                    <input type="text" class="edit-zone flex-1 bg-slate-800/80 border border-slate-700/80 rounded px-2 py-0.5 text-[11px] text-slate-100 placeholder-slate-500 focus:outline-none focus:border-sky-500" placeholder="כתוב אזור / מיקום במקטע..." value="${escapeHtml(f.zone || '')}" />
+                  </div>
+                  <textarea rows="2" class="edit-notes w-full bg-slate-800/40 border border-slate-800 rounded px-2 py-1 text-[11px] text-slate-300 mt-1.5 leading-relaxed focus:outline-none focus:border-sky-500 resize-none" placeholder="תיאור הליקוי והנחיה לקבלן...">${escapeHtml(f.notes)}</textarea>
+                </div>
+              </div>
+
+              <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800 text-[11px]">
+                <div class="flex items-center gap-1.5">
+                  <select class="edit-category bg-slate-800 border border-slate-700 rounded px-1.5 py-1 text-slate-200">
+                    ${Object.entries(CATEGORIES).map(([k, v]) => `<option value="${k}" ${f.category === k ? 'selected' : ''}>${v.label}</option>`).join('')}
+                  </select>
+                  <select class="edit-severity bg-slate-800 border border-slate-700 rounded px-1.5 py-1 text-slate-200">
+                    ${Object.entries(SEVERITIES).map(([k, v]) => `<option value="${k}" ${f.severity === k ? 'selected' : ''}>${v.label}</option>`).join('')}
+                  </select>
+                </div>
+
+                <div class="flex items-center gap-1.5">
+                  <select class="edit-contractor bg-slate-800 border border-slate-700 rounded px-1.5 py-1 font-medium ${CONTRACTOR_STATUS[f.contractorStatus]?.color || 'text-slate-200'}">
+                    ${Object.entries(CONTRACTOR_STATUS).map(([k, v]) => `<option value="${k}" ${f.contractorStatus === k ? 'selected' : ''}>${v.label}</option>`).join('')}
+                  </select>
+                  <button type="button" class="delete-finding p-1 text-slate-400 hover:text-rose-400 transition" title="מחק ממצא">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        refreshIcons();
+      }
+
+      function renderChart() {
+        if (typeof window.Chart === 'undefined') return;
+        const ctx = document.getElementById('defects-chart').getContext('2d');
+        const labels = Object.values(CATEGORIES).map((c) => c.label);
+        const colors = Object.values(CATEGORIES).map((c) => c.color);
+        const data = Object.keys(CATEGORIES).map((cat) =>
+          state.findings.filter((f) => f.category === cat && f.severity !== 'ok').length
+        );
+
+        if (state.chart) {
+          state.chart.data.datasets[0].data = data;
+          state.chart.update();
+          return;
+        }
+
+        state.chart = new window.Chart(ctx, {
+          type: 'bar',
+          data: {
+            labels,
+            datasets: [{
+              label: 'ליקויים פתוחים / שזוהו',
+              data,
+              backgroundColor: colors,
+              borderRadius: 6
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: {
+              x: { ticks: { color: '#cbd5e1', font: { size: 11 } }, grid: { display: false } },
+              y: { beginAtZero: true, ticks: { stepSize: 1, color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.12)' } }
+            }
+          }
+        });
+      }
+
+      function startPlayback() {
+        if (state.mode === 'video') {
+          const playPromise = els.video.play();
+          if (playPromise && typeof playPromise.catch === 'function') {
+            playPromise.catch(() => showToast('לא ניתן לנגן את הסרטון אוטומטית'));
+          }
+        } else {
+          state.demoPlaying = true;
+          clearInterval(state.demoTimer);
+          state.demoTimer = setInterval(() => {
+            const spd = parseFloat(els.playbackSpeed.value) || 1;
+            state.demoTime += 0.05 * spd;
+            if (state.demoTime >= state.demoDuration) state.demoTime = 0;
+            drawDemoFrame(state.demoTime);
+            els.timelineSlider.value = state.demoTime;
+          }, 50);
+        }
+        els.btnPlayPause.innerHTML = '<i data-lucide="pause" class="w-3.5 h-3.5"></i><span>השהה</span>';
+        refreshIcons();
+      }
+
+      function stopPlayback() {
+        if (state.mode === 'video') {
+          try { els.video.pause(); } catch { /* ignore */ }
+        } else {
+          state.demoPlaying = false;
+          clearInterval(state.demoTimer);
+        }
+        els.btnPlayPause.innerHTML = '<i data-lucide="play" class="w-3.5 h-3.5"></i><span>נגן</span>';
+        refreshIcons();
+      }
+
+      async function exportPdfReport() {
+        if (state.findings.length === 0) {
+          showToast('יש לסרוק סרטון או ללכוד פריים לפני הפקת דוח PDF');
+          return;
+        }
+        if (typeof window.html2canvas === 'undefined' || !window.jspdf) {
+          showToast('ספריית PDF עדיין נטענת — בדוק חיבור אינטרנט ונסה שוב');
+          return;
+        }
+        showToast('מכין דוח הנדסי בפורמט PDF...');
+
+        const project = document.getElementById('meta-project').value;
+        const segment = document.getElementById('meta-segment').value;
+        const system = document.getElementById('meta-pipe-system').value;
+        const material = document.getElementById('meta-material').value;
+        const contractor = document.getElementById('meta-contractor').value;
+        const dateStr = new Date().toLocaleDateString('he-IL');
+        const score = document.getElementById('kpi-score').textContent;
+        const verdict = document.getElementById('kpi-verdict').textContent;
+
+        const container = document.getElementById('pdf-report-container');
+        container.innerHTML = `
+          <div style="border-bottom: 3px solid #0284c7; padding-bottom: 12px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center;">
+            <div>
+              <h1 style="font-size: 20px; font-weight: 800; color: #0f172a; margin: 0;">דוח בקרת איכות צנרת (CCTV) — סריקת וידאו</h1>
+              <p style="font-size: 12px; color: #475569; margin: 4px 0 0 0;">${escapeHtml(project)} | ${escapeHtml(segment)}</p>
+            </div>
+            <div style="text-align: left; font-size: 11px; color: #334155;">
+              <div>תאריך: ${dateStr}</div>
+              <div>ציון קו: <strong>${score}</strong> (${escapeHtml(verdict)})</div>
+            </div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 6px; padding: 10px; font-size: 11px; margin-bottom: 16px;">
+            <div><strong>מערכת:</strong> ${escapeHtml(system)}</div>
+            <div><strong>חומר וקוטר:</strong> ${escapeHtml(material)}</div>
+            <div><strong>גורמים:</strong> ${escapeHtml(contractor)}</div>
+          </div>
+
+          <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; font-size: 11px;">
+            <div style="border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px; background: #f1f5f9;">
+              <strong>1. ישרות צנרת:</strong> ${escapeHtml(document.getElementById('cert-alignment-badge').textContent)}<br/>
+              <span style="color:#475569;">${escapeHtml(document.getElementById('cert-alignment-detail').textContent)}</span>
+            </div>
+            <div style="border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px; background: #f1f5f9;">
+              <strong>2. שלמות חיבורים:</strong> ${escapeHtml(document.getElementById('cert-joints-badge').textContent)}<br/>
+              <span style="color:#475569;">${escapeHtml(document.getElementById('cert-joints-detail').textContent)}</span>
+            </div>
+            <div style="border: 1px solid #cbd5e1; border-radius: 6px; padding: 8px; background: #f1f5f9;">
+              <strong>3. היעדר סדקים:</strong> ${escapeHtml(document.getElementById('cert-cracks-badge').textContent)}<br/>
+              <span style="color:#475569;">${escapeHtml(document.getElementById('cert-cracks-detail').textContent)}</span>
+            </div>
+          </div>
+
+          <table style="width: 100%; border-collapse: collapse; font-size: 11px;">
+            <thead>
+              <tr style="background: #0f172a; color: #ffffff;">
+                <th style="padding: 6px; border: 1px solid #334155;">זמן / אזור במקטע</th>
+                <th style="padding: 6px; border: 1px solid #334155;">תמונה</th>
+                <th style="padding: 6px; border: 1px solid #334155;">קטגוריה</th>
+                <th style="padding: 6px; border: 1px solid #334155;">ממצא והנחיית מפקח</th>
+                <th style="padding: 6px; border: 1px solid #334155;">חומרה</th>
+                <th style="padding: 6px; border: 1px solid #334155;">סטטוס קבלן</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${state.findings.map((f) => `
+                <tr>
+                  <td style="padding: 6px; border: 1px solid #cbd5e1; text-align: center; font-size: 10px;"><span style="font-family: monospace;">${formatTime(f.time)} (${f.meter} מ')</span><br/><strong style="color:#0284c7;">${escapeHtml(f.zone || '')}</strong></td>
+                  <td style="padding: 4px; border: 1px solid #cbd5e1; text-align: center;"><img src="${f.thumb}" style="width: 86px; height: 50px; object-fit: cover; border-radius: 3px;" /></td>
+                  <td style="padding: 6px; border: 1px solid #cbd5e1;">${CATEGORIES[f.category]?.label || ''}</td>
+                  <td style="padding: 6px; border: 1px solid #cbd5e1;"><strong>${escapeHtml(f.title)}</strong><br/><span style="color:#475569;">${escapeHtml(f.notes)}</span></td>
+                  <td style="padding: 6px; border: 1px solid #cbd5e1; text-align: center;">${SEVERITIES[f.severity]?.label || ''}</td>
+                  <td style="padding: 6px; border: 1px solid #cbd5e1; text-align: center;">${CONTRACTOR_STATUS[f.contractorStatus]?.label || ''}</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        `;
+
+        try {
+          const canvas = await window.html2canvas(container, { scale: 2, useCORS: true });
+          const imgData = canvas.toDataURL('image/png');
+          const { jsPDF } = window.jspdf;
+          const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+          const pdfW = pdf.internal.pageSize.getWidth();
+          const pdfH = (canvas.height * pdfW) / canvas.width;
+          pdf.addImage(imgData, 'PNG', 0, 0, pdfW, Math.min(pdfH, 290));
+          pdf.save(`דוח_צנרת_${dateStr.replace(/\./g, '-')}.pdf`);
+          showToast('דוח PDF הורד בהצלחה');
+        } catch {
+          showToast('שגיאה ביצירת PDF — נסה שוב');
+        }
+      }
+
+      function exportCsvReport() {
+        if (state.findings.length === 0) {
+          showToast('אין ממצאים לייצוא');
+          return;
+        }
+        const headers = ['זמן', 'מרחק (מ)', 'אזור במקטע', 'קטגוריה', 'חומרה', 'כותרת', 'פירוט', 'סטטוס קבלן', 'מקור'];
+        const rows = state.findings.map((f) => [
+          formatTime(f.time),
+          f.meter,
+          `"${(f.zone || '').replace(/"/g, '""')}"`,
+          CATEGORIES[f.category]?.label || '',
+          SEVERITIES[f.severity]?.label || '',
+          `"${(f.title || '').replace(/"/g, '""')}"`,
+          `"${(f.notes || '').replace(/"/g, '""')}"`,
+          CONTRACTOR_STATUS[f.contractorStatus]?.label || '',
+          f.source
+        ]);
+        const esc = (v) => '"' + String(v ?? '').replace(/"/g, '""').replace(/^[=+\-@]/, "'$&") + '"';
+        const csv = '\uFEFF' + [headers.map(esc).join(','), ...rows.map((r) => r.map(esc).join(','))].join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `ממצאי_צנרת_${new Date().toISOString().slice(0, 10)}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('קובץ CSV הורד בהצלחה');
+      }
+
+      function saveFindingsToStorage() {
+        try {
+          const slim = state.findings.slice(0, 20);
+          safeSet('pipe_inspector_findings', JSON.stringify(slim));
+        } catch { /* ignore */ }
+      }
+
+      function loadInitialState() {
+        state.apiKey = safeGet('pipe_inspector_gemini_key', '');
+        const savedInterval = parseInt(safeGet('pipe_inspector_scan_interval', '4'), 10);
+        state.scanInterval = isNaN(savedInterval) ? 4 : savedInterval;
+        els.inputApiKey.value = state.apiKey;
+        els.inputScanInterval.value = String(state.scanInterval);
+        updateAiBadge();
+
+        try {
+          const saved = JSON.parse(safeGet('pipe_inspector_findings', '[]'));
+          if (Array.isArray(saved) && saved.length > 0) {
+            state.findings = saved;
+          }
+        } catch { /* ignore */ }
+      }
+
+      function updateAiBadge() {
+        if (state.apiKey && state.apiKey.trim().length > 10) {
+          els.aiModeBadge.textContent = 'מצב: Gemini Vision AI מחובר';
+          els.aiModeBadge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+        } else {
+          els.aiModeBadge.textContent = 'מצב: ניתוח CV מקומי';
+          els.aiModeBadge.className = 'text-[11px] px-2 py-0.5 rounded-full bg-slate-700 text-slate-300';
+        }
+      }
+
+      els.btnToggleMeta.addEventListener('click', () => {
+        els.metaPanel.classList.toggle('hidden');
+      });
+
+      els.btnOpenSettings.addEventListener('click', () => els.settingsModal.classList.remove('hidden'));
+      els.btnCloseSettings.addEventListener('click', () => els.settingsModal.classList.add('hidden'));
+      els.btnSaveSettings.addEventListener('click', () => {
+        state.apiKey = els.inputApiKey.value.trim();
+        state.scanInterval = parseInt(els.inputScanInterval.value, 10) || 4;
+        safeSet('pipe_inspector_gemini_key', state.apiKey);
+        safeSet('pipe_inspector_scan_interval', String(state.scanInterval));
+        updateAiBadge();
+        els.settingsModal.classList.add('hidden');
+        showToast('ההגדרות נשמרו בהצלחה');
+      });
+
+      els.videoUpload.addEventListener('change', (e) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        stopPlayback();
+        if (state.videoObjectUrl) {
+          URL.revokeObjectURL(state.videoObjectUrl);
+        }
+        const url = URL.createObjectURL(file);
+        state.videoObjectUrl = url;
+        state.mode = 'video';
+        els.video.src = url;
+        els.video.load();
+        els.video.classList.remove('hidden');
+        els.demoCanvas.classList.add('hidden');
+        els.videoSourceLabel.textContent = `סרטון נטען: ${file.name}`;
+        e.target.value = '';
+
+        els.video.onloadedmetadata = () => {
+          const dur = getDuration();
+          els.timelineSlider.max = dur || 100;
+          seekTo(0);
+          showToast('הסרטון נטען ומוכן לסריקה');
+        };
+        els.video.onerror = () => {
+          showToast('פורמט הווידאו אינו נתמך בדפדפן זה (המר ל-MP4 H.264)');
+        };
+      });
+
+      els.btnLoadDemo.addEventListener('click', () => {
+        stopPlayback();
+        state.mode = 'demo';
+        els.video.classList.add('hidden');
+        els.demoCanvas.classList.remove('hidden');
+        els.videoSourceLabel.textContent = 'סימולציית צילום צנרת (מוכן לבדיקה)';
+        els.timelineSlider.max = state.demoDuration;
+        seekTo(0);
+        showToast('סימולציית צנרת נטענה');
+      });
+
+      els.btnPlayPause.addEventListener('click', () => {
+        if (state.mode === 'video') {
+          els.video.paused ? startPlayback() : stopPlayback();
+        } else {
+          state.demoPlaying ? stopPlayback() : startPlayback();
+        }
+      });
+
+      els.btnStepBack.addEventListener('click', () => seekTo(getCurrentTime() - 2));
+      els.btnStepFwd.addEventListener('click', () => seekTo(getCurrentTime() + 2));
+
+      els.playbackSpeed.addEventListener('change', () => {
+        const spd = parseFloat(els.playbackSpeed.value) || 1;
+        els.video.playbackRate = spd;
+      });
+
+      els.timelineSlider.addEventListener('input', (e) => {
+        seekTo(parseFloat(e.target.value));
+      });
+
+      els.video.addEventListener('timeupdate', () => {
+        if (state.mode !== 'video') return;
+        const t = els.video.currentTime;
+        const dur = getDuration();
+        els.timelineSlider.value = t;
+        els.hudTime.textContent = `${formatTime(t)} / ${formatTime(dur)}`;
+        els.hudMeter.textContent = `${estimateMeterage(t)} m`;
+      });
+
+      els.video.addEventListener('ended', () => {
+        if (state.mode === 'video') stopPlayback();
+      });
+
+      els.btnToggleLaser.addEventListener('click', () => {
+        state.laserVisible = !state.laserVisible;
+        els.alignmentOverlay.classList.toggle('hidden', !state.laserVisible);
+        els.btnToggleLaser.className = state.laserVisible
+          ? 'px-2.5 py-1.5 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-300 text-xs font-medium flex items-center gap-1 border border-sky-500/40 transition'
+          : 'px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-400 text-xs font-medium flex items-center gap-1 border border-slate-700 transition';
+      });
+      function clearDrawingCanvas() {
+        const ctx = els.drawCanvas.getContext('2d');
+        ctx.clearRect(0, 0, els.drawCanvas.width, els.drawCanvas.height);
+        state.hasDrawing = false;
+      }
+
+      function toggleDrawMode(forceState) {
+        state.drawMode = typeof forceState === 'boolean' ? forceState : !state.drawMode;
+        els.drawCanvas.classList.toggle('hidden', !state.drawMode);
+        els.drawModeBanner.classList.toggle('hidden', !state.drawMode);
+        if (state.drawMode) {
+          stopPlayback();
+          els.btnMarkDefect.className = 'px-3 py-1.5 rounded-lg bg-rose-600 text-white text-xs font-bold flex items-center gap-1.5 shadow transition';
+          showToast('סמן את הליקוי על התמונה, כתוב אזור מקטע ולחץ "לכוד פריים"');
+        } else {
+          els.btnMarkDefect.className = 'px-3 py-1.5 rounded-lg bg-rose-600/20 hover:bg-rose-600/30 text-rose-300 text-xs font-semibold flex items-center gap-1.5 border border-rose-500/40 transition';
+        }
+      }
+
+      function getCanvasPoint(e) {
+        const rect = els.drawCanvas.getBoundingClientRect();
+        const scaleX = els.drawCanvas.width / rect.width;
+        const scaleY = els.drawCanvas.height / rect.height;
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        return {
+          x: (clientX - rect.left) * scaleX,
+          y: (clientY - rect.top) * scaleY
+        };
+      }
+
+      els.drawCanvas.addEventListener('pointerdown', (e) => {
+        if (!state.drawMode) return;
+        state.isDrawing = true;
+        state.hasDrawing = true;
+        const p = getCanvasPoint(e);
+        const ctx = els.drawCanvas.getContext('2d');
+        ctx.strokeStyle = '#f43f5e';
+        ctx.lineWidth = 5;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(p.x, p.y);
+      });
+
+      els.drawCanvas.addEventListener('pointermove', (e) => {
+        if (!state.isDrawing) return;
+        const p = getCanvasPoint(e);
+        const ctx = els.drawCanvas.getContext('2d');
+        ctx.lineTo(p.x, p.y);
+        ctx.stroke();
+      });
+
+      window.addEventListener('pointerup', () => {
+        state.isDrawing = false;
+      });
+
+      els.btnMarkDefect.addEventListener('click', () => toggleDrawMode());
+      els.btnClearDrawing.addEventListener('click', clearDrawingCanvas);
+      els.btnCapture.addEventListener('click', captureSingleFrame);
+      els.btnStartScan.addEventListener('click', runAutoScan);
+      els.btnCancelScan.addEventListener('click', () => { state.scanCancelled = true; });
+      els.btnExportPdf.addEventListener('click', exportPdfReport);
+      els.btnExportCsv.addEventListener('click', exportCsvReport);
+
+      els.btnClearFindings.addEventListener('click', () => {
+        state.findings = [];
+        state.scanTelemetry = { scannedFrames: 0, maxDeviationPct: 0 };
+        renderAll();
+        showToast('רשימת הממצאים נוקתה');
+      });
+
+      document.querySelectorAll('.filter-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          state.activeFilter = btn.dataset.filter;
+          state.activeCatFilter = null;
+          document.querySelectorAll('.filter-btn').forEach((b) => {
+            b.className = b === btn
+              ? 'filter-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-sky-600 text-white'
+              : 'filter-btn px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-700 text-slate-300 hover:bg-slate-600';
+          });
+          renderFindingsList();
+        });
+      });
+
+      document.querySelectorAll('[data-cat-card]').forEach((card) => {
+        card.addEventListener('click', () => {
+          const cat = card.dataset.catCard;
+          state.activeCatFilter = state.activeCatFilter === cat ? null : cat;
+          renderFindingsList();
+          showToast(state.activeCatFilter ? `סינון לפי: ${CATEGORIES[cat].label}` : 'הסינון לפי קטגוריה בוטל');
+        });
+      });
+
+      els.findingsList.addEventListener('click', (e) => {
+        const jumpBtn = e.target.closest('.jump-btn');
+        if (jumpBtn) {
+          seekTo(parseFloat(jumpBtn.dataset.time));
+          return;
+        }
+        const delBtn = e.target.closest('.delete-finding');
+        if (delBtn) {
+          const card = delBtn.closest('[data-finding-id]');
+          state.findings = state.findings.filter((f) => f.id !== card.dataset.findingId);
+          renderAll();
+        }
+      });
+
+      els.findingsList.addEventListener('change', (e) => {
+        const card = e.target.closest('[data-finding-id]');
+        if (!card) return;
+        const item = state.findings.find((f) => f.id === card.dataset.findingId);
+        if (!item) return;
+
+        if (e.target.classList.contains('edit-category')) item.category = e.target.value;
+        if (e.target.classList.contains('edit-severity')) item.severity = e.target.value;
+        if (e.target.classList.contains('edit-contractor')) item.contractorStatus = e.target.value;
+        if (e.target.classList.contains('edit-title')) item.title = e.target.value;
+        if (e.target.classList.contains('edit-zone')) item.zone = e.target.value;
+        if (e.target.classList.contains('edit-notes')) item.notes = e.target.value;
+
+        renderAll();
+      });
+
+      window.addEventListener('DOMContentLoaded', () => {
+        loadInitialState();
+        drawDemoFrame(0);
+        renderAll();
+        refreshIcons();
+      });
+    })();
+  </script>
+</body>
+</html>
